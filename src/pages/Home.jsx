@@ -11,6 +11,79 @@ const STEPS = [
   { n: '5. Resolved', d: 'Only when verified by the citizen.', icon: CheckCircle2, bg: '#e6f2dc', fg: '#3a6326' },
 ]
 
+
+function HowItWorksPanel() {
+  return (
+    <div className="relative mx-auto max-w-[540px] rounded-[34px] border border-[#f2e0cf] bg-[#fbf1e5] p-5 pb-7 shadow-[0_18px_40px_-24px_rgba(120,80,45,0.35)] dark:border-line dark:bg-surface2 sm:p-8 sm:pb-9">
+      <div className="absolute bottom-[30px] left-[29px] top-[30px] w-[2px] rounded-full bg-[#e2d0bd] dark:bg-line sm:left-[33px]" />
+
+      <ol className="relative">
+        {STEPS.map((s, i) => {
+          const Icon = s.icon
+          const last = i === STEPS.length - 1
+
+          return (
+            <li
+              key={s.n}
+              className={
+                'relative z-10 flex items-center gap-4 sm:gap-5 ' +
+                (last
+                  ? '-ml-3 mt-4 rounded-[24px] border border-[#d3e5c2] bg-[#e9f3dd] py-4 pl-3 pr-5 shadow-[0_12px_26px_-16px_rgba(47,109,70,0.45)] dark:border-sage/30 dark:bg-[#223227] sm:mt-5 sm:py-5 sm:pl-4 sm:pr-7'
+                  : '[&:not(:first-child)]:mt-3 sm:[&:not(:first-child)]:mt-4')
+              }
+            >
+              <span
+                className="relative z-10 grid h-[60px] w-[60px] shrink-0 place-items-center rounded-full"
+                style={{
+                  backgroundColor: s.bg,
+                  color: s.fg,
+                }}
+              >
+                <Icon
+                  className="h-6 w-6 sm:h-7 sm:w-7"
+                  strokeWidth={last ? 2.6 : 1.9}
+                />
+              </span>
+
+              <div
+                className={
+                  'min-w-0 flex-1 rounded-[24px] px-5 py-4 ' +
+                  (last
+                    ? ''
+                    : 'bg-[#fffaf4] shadow-[0_10px_24px_-14px_rgba(120,80,45,0.3)] ring-1 ring-[#f1e0cf]/80 dark:bg-surface dark:ring-line')
+                }
+              >
+                <p
+                  className={
+                    'text-[15.5px] font-bold sm:text-[18px] ' +
+                    (last
+                      ? 'text-[#1f4a31] dark:text-[#d5ecd9]'
+                      : 'text-ink')
+                  }
+                >
+                  {s.n}
+                </p>
+
+                <p
+                  className={
+                    'mt-0.5 text-[13px] leading-snug sm:text-[14.5px] ' +
+                    (last
+                      ? 'text-[#4f6d59] dark:text-muted'
+                      : 'text-muted')
+                  }
+                >
+                  {s.d}
+                </p>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+
 function homeStats(status, data) {
   const unavailable = status === 'error' ? 'Unavailable' : '…'
   const rate = data?.verifiedClosureRate?.rate
@@ -181,23 +254,7 @@ export default function Home({ onLogin }) {
                 Learn More <ArrowRight className="h-4 w-4" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:flex lg:items-stretch lg:gap-2">
-              {STEPS.map((s, i) => {
-                const Icon = s.icon
-                return (
-                  <div key={s.n} className="flex items-center gap-2 lg:flex-1">
-                    <div className="flex min-h-[150px] flex-1 flex-col justify-between rounded-3xl p-5 lg:h-[168px] lg:min-h-0" style={{ background: s.bg }}>
-                      <Icon className="h-7 w-7 lg:h-8 lg:w-8" style={{ color: s.fg }} strokeWidth={1.8} />
-                      <div>
-                        <p className="text-[15px] font-bold" style={{ color: '#2e1b12' }}>{s.n}</p>
-                        <p className="mt-1 text-[12.5px] leading-snug text-[#4c3628]">{s.d}</p>
-                      </div>
-                    </div>
-                    {i < STEPS.length - 1 && <ArrowRight className="hidden h-4 w-4 shrink-0 text-muted lg:block" />}
-                  </div>
-                )
-              })}
-            </div>
+           <HowItWorksPanel />
           </div>
 
           <div className="mt-12 grid grid-cols-1 gap-5 lg:mt-14 lg:grid-cols-[1.15fr_1fr] lg:gap-6">

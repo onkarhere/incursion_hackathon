@@ -4,6 +4,7 @@ let accessToken = null
 let sessionIdentity = null
 let refreshInFlight = null
 let sessionExpiredHandler = null
+let sessionUnavailableHandler = null
 let authChangeHandler = null
 let authChannel = null
 
@@ -45,8 +46,12 @@ export function setAccessToken(token) {
   accessToken = typeof token === 'string' && token ? token : null
 }
 
-export function clearClientSession() {
+export function clearAccessToken() {
   accessToken = null
+}
+
+export function clearClientSession() {
+  clearAccessToken()
   sessionIdentity = null
 }
 
@@ -96,6 +101,10 @@ export function setAuthChangeHandler(handler) {
 
 export function setSessionExpiredHandler(handler) {
   sessionExpiredHandler = handler
+}
+
+export function setSessionUnavailableHandler(handler) {
+  sessionUnavailableHandler = handler
 }
 
 async function parseResponse(response, responseType) {
@@ -185,9 +194,20 @@ export async function apiRequest(path, options = {}) {
     try {
       await refreshSession()
     } catch (refreshError) {
-      clearClientSession()
-      sessionExpiredHandler?.()
-      if (refreshError?.status === 401 && refreshError?.code !== 'SESSION_CHANGED') notifyAuthChange('session-expired')
+      clearAccessToken()
+
+      const sessionIsInvalid =
+      refreshError instanceof ApiError &&
+      refreshError.status === 401
+
+      if (sessionIsInvalid) {
+        clearClientSession()
+        sessionExpiredHandler?.()
+        notifyAuthChange('session-expired')
+      } else if (refreshError?.code !== 'SESSION_CHANGED') {
+        sessionUnavailableHandler?.()
+      }
+
       throw refreshError
     }
     try {
@@ -231,21 +251,47 @@ export async function logout() {
 }
 
 let bootstrapInFlight = null
+
 export function bootstrapSession() {
   if (!bootstrapInFlight) {
     bootstrapInFlight = (async () => {
       try {
         await refreshSession()
-        const envelope = await apiRequest('/api/auth/me', { retryOnUnauthorized: false })
+
+        const envelope = await apiRequest('/api/auth/me', {
+          retryOnUnauthorized: false,
+        })
+
         const user = envelope?.data?.user || null
+
+        if (!identityOf(user)) {
+          throw new ApiError({
+            status: 500,
+            code: 'INVALID_AUTH_RESPONSE',
+            message: 'The server returned an invalid user response.',
+          })
+        }
+
         sessionIdentity = identityOf(user)
         return user
-      } catch {
-        clearClientSession()
-        return null
+      } catch (error) {
+        const sessionIsInvalid =
+        error instanceof ApiError &&
+        error.status === 401
+
+        if (sessionIsInvalid) {
+          clearClientSession()
+          return null
+        }
+
+        clearAccessToken()
+        throw error
       }
-    })().finally(() => { bootstrapInFlight = null })
+    })().finally(() => {
+      bootstrapInFlight = null
+    })
   }
+
   return bootstrapInFlight
 }
 

@@ -58,7 +58,8 @@ try {
   await db.query('INSERT INTO citizens(user_id,full_name) VALUES($1,$2),($3,$4)',[citizen,'Synthetic Citizen',otherCitizen,'Other Citizen'])
   await db.query('INSERT INTO departments(id,code,name) VALUES($1,$2,$3),($4,$5,$6)',[dept,'API1','Roads Dept',otherDept,'API2','Water Dept'])
   await db.query('INSERT INTO officers(user_id,department_id,display_name) VALUES($1,$2,$3),($4,$5,$6)',[officer,dept,'Officer One',otherOfficer,otherDept,'Officer Two'])
-  await db.query("INSERT INTO sla_rules(id,name,category,department_id,resolution_hours,followup_hours) VALUES($1,'API roads','roads',$2,48,48),($3,'API water','water',$4,72,48)",[roads,dept,water,otherDept])
+  const posters = randomUUID()
+  await db.query("INSERT INTO sla_rules(id,name,category,department_id,resolution_hours,followup_hours) VALUES($1,'API roads','roads',$2,48,48),($3,'API water','water',$4,72,48),($5,'API posters','posters',$2,72,48)",[roads,dept,water,otherDept,posters])
   const sessions={}; for(const [id,role] of [[citizen,'CITIZEN'],[otherCitizen,'CITIZEN'],[assigner,'ASSIGNER'],[officer,'OFFICER'],[otherOfficer,'OFFICER'],[oversight,'OVERSIGHT']]) {
     const sid=randomUUID(); await db.query("INSERT INTO auth_sessions(id,user_id,refresh_token_hash,expires_at) VALUES($1,$2,$3,now()+interval '1 day')",[sid,id,randomBytes(32).toString('hex')]); sessions[role+(id===otherCitizen||id===otherOfficer?'2':'')]=signAccessToken({userId:id,role,sessionId:sid})
   }
@@ -76,6 +77,29 @@ try {
     && filed.payload.data.description===record.description && filed.payload.data.department==='Roads Dept'
     && filed.payload.data.createdAt && filed.payload.data.version===1,'filing response preserves existing fields and formats')
   assert(record.sla_rule_id===roads && record.target_department_id===dept && record.sla_started_at===null,'filing records category route and leaves SLA clock stopped')
+  const posterPayload = {
+    ...payload,
+    category: 'posters',
+    title: 'Illegal posters on public property',
+    description: 'Unauthorised posters have been placed on public property.',
+  }
+  const posterFiled = await request(base, '/api/grievances', {
+    method: 'POST',
+    token: sessions.CITIZEN,
+    body: posterPayload,
+  })
+  assert(posterFiled.response.status === 201, 'citizen can file an Illegal Posters grievance')
+  assert(posterFiled.payload.data.category === 'posters'
+    && posterFiled.payload.data.department === 'Roads Dept',
+    'Illegal Posters grievance routes to its configured PMC department')
+  const posterRecord = (await db.query(
+    'SELECT g.*, sr.resolution_hours FROM grievances g JOIN sla_rules sr ON sr.id = g.sla_rule_id WHERE g.id = $1',
+    [posterFiled.payload.data.id],
+  )).rows[0]
+  assert(posterRecord.resolution_hours === 72
+    && posterRecord.target_department_id === dept
+    && posterRecord.sla_started_at === null,
+    'Illegal Posters uses the 72-hour rule and starts its SLA only after assignment')
   const jpg={name:'citizen-photo.jpg',type:'image/jpeg',buffer:Buffer.from([0xff,0xd8,0xff,0xe0,0x00])}
   const png={name:'citizen-photo.png',type:'image/png',buffer:Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0x00])}
   const pdf={name:'citizen-report.pdf',type:'application/pdf',buffer:Buffer.from('%PDF-1.7\nsynthetic evidence')}
@@ -109,7 +133,9 @@ try {
   assert((await request(base,'/api/grievances',{method:'POST',token:sessions.ASSIGNER,body:payload})).response.status===403,'assigner cannot file as citizen')
   assert((await request(base,'/api/grievances',{method:'POST',token:sessions.OVERSIGHT,body:payload})).response.status===403,'oversight cannot file as citizen')
   const list=await request(base,'/api/grievances/mine',{token:sessions.CITIZEN})
-  assert(list.payload.data.total===1 && list.payload.data.items[0].trackingId===filed.payload.data.trackingId,'citizen list contains own grievances')
+  assert(list.payload.data.total===2
+    && list.payload.data.items.some((item)=>item.trackingId===filed.payload.data.trackingId),
+    'citizen list contains own grievances')
   assert((await request(base,`/api/grievances/${record.id}`,{token:sessions.CITIZEN2})).response.status===404,'other citizen cannot read private grievance')
   const pub=await request(base,`/api/public/grievances/${record.tracking_id}`)
   assert(pub.response.status===200 && !JSON.stringify(pub.payload).includes('Example Road') && !JSON.stringify(pub.payload).includes(citizen),'public tracking excludes exact location and citizen identity')
@@ -297,7 +323,21 @@ try {
       : await request(base,`/api/grievances/${grievanceId}/disputes`,{method:'POST',token:sessions.CITIZEN,body:{expectedVersion:attempt.payload.data.version,reasonCode:'WORK_NOT_DONE'}})
     assert(response.response.status===200,'aggregate fixture citizen response is recorded')
   }
-
+    // Keep every non-zero lifecycle cell above the public privacy threshold.
+  for (let index = 0; index < 4; index += 1) {
+    const filedOnly = await request(base, '/api/grievances', {
+      method: 'POST',
+      token: sessions.CITIZEN,
+      body: {
+        ...payload,
+        title: `Filed-only aggregate fixture ${index + 1}`,
+        description: 'Synthetic test fixture for public aggregate calculations.',
+        location: { address: `Filed-only test location ${index + 1}` },
+      },
+    })
+    assert(filedOnly.response.status === 201,
+      'filed-only aggregate fixture is created')
+  }
   const fullPublic=await request(base,'/api/public/transparency')
   const aggregateSource=await db.query(`SELECT count(*)::int AS total,
       count(*) FILTER (WHERE status='FILED')::int AS filed,

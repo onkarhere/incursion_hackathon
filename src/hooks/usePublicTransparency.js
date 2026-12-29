@@ -11,9 +11,19 @@ export function usePublicTransparency() {
     apiRequest('/api/public/transparency', { authenticated: false })
       .then((response) => {
         const data = response?.data
-        if (!data || !Array.isArray(data.lifecycleCounts) || !Array.isArray(data.departments) || !Array.isArray(data.monthly)) {
-          throw new Error('The transparency response was invalid.')
-        }
+        if (
+          !data ||
+          typeof data !== 'object' ||
+          !data.totalGrievances ||
+          !data.verifiedClosureRate ||
+          !data.disputeRate ||
+          !data.averageHoursToFirstResolutionAttempt ||
+          !Array.isArray(data.lifecycleCounts) ||
+          !Array.isArray(data.departments) ||
+          !Array.isArray(data.monthly)
+) {
+  throw new Error('The transparency response was invalid.')
+}
         if (active) setResult({ status: 'ready', data, error: '' })
       })
       .catch((error) => {

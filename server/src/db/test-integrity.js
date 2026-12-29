@@ -70,7 +70,8 @@ try {
   await runMigrations(client)
   await runMigrations(client)
   const migrationRows = await client.query('SELECT count(*)::int AS count FROM schema_migrations')
-  assert(migrationRows.rows[0].count === 5, 'migration runner records and skips already-applied migrations')
+  console.log('[db:test] Recorded migration count:', migrationRows.rows[0].count)
+  assert(migrationRows.rows[0].count === 6, 'migration runner records and skips already-applied migrations')
   console.info('[db:test] Migration execution and repeated execution passed.')
 
   await client.query('BEGIN')

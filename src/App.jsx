@@ -40,9 +40,8 @@ function navigationFor(role) {
   nav.push({ label: 'About', to: 'about' })
   return nav
 }
-
 function Header({ route, onLogin, onAbout }) {
-  const { state, session } = useApp()
+  const { state, session, dispatch } = useApp()
   const dark = state.theme === 'dark'
   const nav = navigationFor(session.user?.role)
   const accountRoute = session.user?.role === 'OFFICER' ? 'officer'
@@ -188,7 +187,7 @@ function AccessNotice({ role, required }) {
 
 export default function App() {
   const route = useRoute()
-  const { state, session, signOut } = useApp()
+  const { state, session, signOut, retrySession } = useApp()
   const [loginOpen, setLoginOpen] = useState(false)
   const returnTo = useRef('profile')
 
@@ -206,7 +205,7 @@ export default function App() {
     : route === 'officer' || route.startsWith('officer/') ? 'OFFICER'
       : route === 'assignments' ? 'ASSIGNER' : null
   useEffect(() => {
-    if (session.status === 'loading' || !roleForRoute) return
+    if (session.status === 'loading' || session.status === 'unavailable' || !roleForRoute) return
     if (!session.user) {
       returnTo.current = route
       navigate('')
@@ -215,8 +214,28 @@ export default function App() {
   }, [route, session.status, session.user, roleForRoute])
 
   let page
-  if (session.status === 'loading') page = <div className="mx-auto max-w-xl px-5 py-24 text-center text-sm text-muted" role="status">Restoring session…</div>
-  else if (route === '') page = <Home onLogin={() => openLogin('profile')} />
+if (session.status === 'loading') {
+  page = <div className="mx-auto max-w-xl px-5 py-24 text-center text-sm text-muted" role="status">Restoring session…</div>
+} else if (session.status === 'unavailable' && roleForRoute) {
+  page = (
+    <section className="mx-auto max-w-xl px-5 py-24 text-center">
+      <div className="rounded-[28px] border border-line bg-surface p-8 shadow-card">
+        <h1 className="font-serif text-3xl font-semibold">Session temporarily unavailable</h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted">
+          We couldn't verify your session because the server or connection is temporarily unavailable.
+          Your account has not been signed out. Please try again.
+        </p>
+        <button
+          type="button"
+          onClick={() => void retrySession()}
+          className="mt-6 rounded-full bg-brand px-6 py-3 text-sm font-semibold text-brandink transition hover:opacity-90"
+        >
+          Retry session
+        </button>
+      </div>
+    </section>
+  )
+} else if (route === '') page = <Home onLogin={() => openLogin('profile')} />
   else if (route === 'file') page = <FileGrievance />
   else if (seg[0] === 'track') page = <Track id={seg[1] ? decodeURIComponent(seg[1]) : ''} />
   else if (seg[0] === 'complaint') page = <ComplaintDetails id={decodeURIComponent(seg[1] || '')} />
@@ -226,7 +245,7 @@ export default function App() {
   else if (seg[0] === 'officer') page = session.user?.role === 'OFFICER' ? <Officer id={seg[1] ? decodeURIComponent(seg[1]) : ''} /> : <AccessNotice role={session.user?.role || 'Guest'} required="OFFICER" />
   else page = <Home onLogin={() => openLogin('profile')} />
 
-  if (roleForRoute && session.status !== 'loading') {
+  if (roleForRoute && (session.status === 'authenticated' || session.status === 'unauthenticated')) {
     if (!session.user) page = <Home onLogin={() => openLogin(route)} />
     else if (session.user.role !== roleForRoute) page = <AccessNotice role={session.user.role} required={roleForRoute} />
   }

@@ -9,7 +9,7 @@ import { parseRetryAfter } from '../api/client.js'
 
 const UI_STATUS = {
   FILED: 'filed', ASSIGNED: 'assigned', IN_PROGRESS: 'in_progress',
-  AWAITING_CITIZEN_VERIFICATION: 'resolved', DISPUTED: 'disputed', VERIFIED_RESOLVED: 'verified',
+  AWAITING_CITIZEN_VERIFICATION: 'awaiting_verification', DISPUTED: 'disputed', VERIFIED_RESOLVED: 'verified',
 }
 const STATUS_TEXT = {
   FILED: 'Filed · awaiting assignment', ASSIGNED: 'Assigned to an officer', IN_PROGRESS: 'Work in progress',

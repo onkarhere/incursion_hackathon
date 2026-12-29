@@ -6,6 +6,10 @@ const demoAccounts = [
   { role: 'CITIZEN', email: 'citizen.demo@the-loop.invalid', name: 'Demo Citizen', passwordKey: 'DEMO_CITIZEN_PASSWORD' },
   { role: 'OFFICER', email: 'officer.demo@the-loop.invalid', name: 'Demo Officer', departmentCode: 'PMC', passwordKey: 'DEMO_OFFICER_PASSWORD' },
   { role: 'OFFICER', email: 'officer.msedcl.demo@the-loop.invalid', name: 'Demo MSEDCL Officer', departmentCode: 'MSEDCL', passwordKey: 'DEMO_MSEDCL_OFFICER_PASSWORD' },
+  { role: 'OFFICER', email: 'officer.water.demo@the-loop.invalid', name: 'Demo Water Supply Officer', departmentCode: 'WSB', passwordKey: 'DEMO_WATER_OFFICER_PASSWORD' },
+  { role: 'OFFICER', email: 'officer.garbage.demo@the-loop.invalid', name: 'Demo Solid Waste Officer', departmentCode: 'SWD', passwordKey: 'DEMO_GARBAGE_OFFICER_PASSWORD' },
+  { role: 'OFFICER', email: 'officer.traffic.demo@the-loop.invalid', name: 'Demo Traffic Officer', departmentCode: 'TP', passwordKey: 'DEMO_TRAFFIC_OFFICER_PASSWORD' },
+  { role: 'OFFICER', email: 'officer.admin.demo@the-loop.invalid', name: 'Demo General Administration Officer', departmentCode: 'GA', passwordKey: 'DEMO_ADMIN_OFFICER_PASSWORD' },
   { role: 'ASSIGNER', email: 'assigner.demo@the-loop.invalid', passwordKey: 'DEMO_ASSIGNER_PASSWORD' },
   { role: 'OVERSIGHT', email: 'oversight.demo@the-loop.invalid', passwordKey: 'DEMO_OVERSIGHT_PASSWORD' },
 ]
@@ -14,7 +18,7 @@ if (env.nodeEnv !== 'development') throw new Error('Synthetic demo accounts can 
 
 const passwords = demoAccounts.map((account) => process.env[account.passwordKey])
 if (passwords.some((password) => typeof password !== 'string' || Buffer.byteLength(password, 'utf8') < 12 || Buffer.byteLength(password, 'utf8') > 72)) {
-  throw new Error('Set a unique 12–72 byte password for each DEMO_*_PASSWORD variable, including DEMO_MSEDCL_OFFICER_PASSWORD, in the ignored server/.env file.')
+  throw new Error('Set a unique 12–72 byte password for every DEMO_*_PASSWORD variable in the ignored server/.env file.')
 }
 if (new Set(passwords).size !== passwords.length) throw new Error('Each demo account must have a different password.')
 
@@ -69,7 +73,7 @@ try {
   }
 
   await client.query('COMMIT')
-  console.info('[auth:seed] Synthetic CITIZEN, PMC OFFICER, MSEDCL OFFICER, ASSIGNER and OVERSIGHT accounts are present. Passwords were not printed.')
+  console.info('[auth:seed] Synthetic CITIZEN, 6 department-scoped OFFICERS, ASSIGNER and OVERSIGHT accounts are present. Passwords were not printed.')
 } catch (error) {
   try { await client.query('ROLLBACK') } catch {}
   console.error(`[auth:seed] ${error.message}`)

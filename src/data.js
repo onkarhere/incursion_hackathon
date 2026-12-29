@@ -6,17 +6,25 @@ export const CATEGORIES = [
   { id: 'electricity', label: 'Electricity', dept: 'MSEDCL', slaDays: 2, image: '/img/cat-electricity.jpg' },
   { id: 'garbage', label: 'Garbage', dept: 'Solid Waste Dept.', slaDays: 2, image: '/img/cat-garbage.jpg' },
   { id: 'traffic', label: 'Traffic', dept: 'Traffic Police', slaDays: 5, image: '/img/cat-traffic.jpg' },
+  { id: 'posters', label: 'Illegal Posters', dept: 'Pune Municipal Corp.', slaDays: 3, image: '/img/cat-posters.jpg' },
   { id: 'other', label: 'Other', dept: 'General Administration', slaDays: 7, image: '/img/cat-other.jpg' },
 ]
+
 
 export const STATUS = {
   filed: { label: 'Filed', tone: 'blue', home: 'Complaint Filed' },
   assigned: { label: 'Assigned', tone: 'blue', home: 'Assigned to Officer' },
   in_progress: { label: 'In Progress', tone: 'amber', home: 'In Progress' },
+  awaiting_verification: {
+    label: 'Awaiting verification',
+    tone: 'amber',
+    home: 'Awaiting citizen verification',
+  },
   resolved: { label: 'Resolved', tone: 'blue', home: 'Resolved' },
   verified: { label: 'Verified', tone: 'sage', home: 'Verified' },
   disputed: { label: 'Disputed', tone: 'danger', home: 'Disputed' },
 }
+
 
 export const OFFICERS = {
   'Pune Municipal Corp.': 'Rahul Sharma',

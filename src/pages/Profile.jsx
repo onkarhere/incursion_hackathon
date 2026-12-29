@@ -9,7 +9,7 @@ const UI_STATUS = {
   FILED: 'filed',
   ASSIGNED: 'assigned',
   IN_PROGRESS: 'in_progress',
-  AWAITING_CITIZEN_VERIFICATION: 'resolved',
+  AWAITING_CITIZEN_VERIFICATION: 'awaiting_verification',
   DISPUTED: 'disputed',
   VERIFIED_RESOLVED: 'verified',
 }

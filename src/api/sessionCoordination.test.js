@@ -224,3 +224,171 @@ test('login and logout broadcast session changes without broadcasting credential
     else delete globalThis.BroadcastChannel
   }
 })
+
+ test('temporary refresh server failure preserves the session and signals unavailable', async () => {
+  const originalFetch = globalThis.fetch
+  const restoreNavigator = setNavigator({ locks: serialLocks() })
+  let expired = 0
+  let unavailable = 0
+
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith('/api/private')) {
+      return jsonResponse({ code: 'TOKEN_EXPIRED', message: 'Access token expired.' }, 401)
+    }
+    if (String(url).endsWith('/api/auth/refresh')) {
+      return jsonResponse({ code: 'SERVER_ERROR', message: 'Temporarily unavailable.' }, 500)
+    }
+    throw new Error('Unexpected request')
+  }
+
+  try {
+    const client = await importClient()
+    client.setAccessToken('access-before-outage')
+    client.setSessionExpiredHandler(() => { expired += 1 })
+    client.setSessionUnavailableHandler(() => { unavailable += 1 })
+
+    await assert.rejects(
+      client.apiRequest('/api/private'),
+      (error) => error.status === 500,
+    )
+
+    assert.equal(expired, 0, 'a temporary server failure must not expire the session')
+    assert.equal(unavailable, 1, 'the store must be notified that session validation is unavailable')
+  } finally {
+    globalThis.fetch = originalFetch
+    restoreNavigator()
+  }
+})
+
+test('network failure during refresh signals unavailable instead of session expiry', async () => {
+  const originalFetch = globalThis.fetch
+  const restoreNavigator = setNavigator({ locks: serialLocks() })
+  let expired = 0
+  let unavailable = 0
+
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith('/api/private')) {
+      return jsonResponse({ code: 'TOKEN_EXPIRED', message: 'Access token expired.' }, 401)
+    }
+    if (String(url).endsWith('/api/auth/refresh')) {
+      throw new TypeError('Network unavailable')
+    }
+    throw new Error('Unexpected request')
+  }
+
+  try {
+    const client = await importClient()
+    client.setAccessToken('access-before-outage')
+    client.setSessionExpiredHandler(() => { expired += 1 })
+    client.setSessionUnavailableHandler(() => { unavailable += 1 })
+
+    await assert.rejects(
+      client.apiRequest('/api/private'),
+      (error) => error.status === 0 && error.kind === 'network',
+    )
+
+    assert.equal(expired, 0)
+    assert.equal(unavailable, 1)
+  } finally {
+    globalThis.fetch = originalFetch
+    restoreNavigator()
+  }
+})
+
+test('bootstrap distinguishes a temporary server failure from an expired session and can recover', async () => {
+  const originalFetch = globalThis.fetch
+  const restoreNavigator = setNavigator({ locks: serialLocks() })
+  let refreshCalls = 0
+
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith('/api/auth/refresh')) {
+      refreshCalls += 1
+
+      if (refreshCalls === 1) {
+        return jsonResponse({ code: 'SERVER_ERROR', message: 'Temporarily unavailable.' }, 500)
+      }
+
+      return jsonResponse({
+        accessToken: 'recovered-access',
+        user: { id: 'citizen-1', role: 'CITIZEN' },
+      })
+    }
+
+    if (String(url).endsWith('/api/auth/me')) {
+      return jsonResponse({ user: { id: 'citizen-1', role: 'CITIZEN' } })
+    }
+
+    throw new Error('Unexpected request')
+  }
+
+  try {
+    const client = await importClient()
+
+    await assert.rejects(
+      client.bootstrapSession(),
+      (error) => error.status === 500,
+    )
+
+    const user = await client.bootstrapSession()
+
+    assert.deepEqual(user, { id: 'citizen-1', role: 'CITIZEN' })
+    assert.equal(refreshCalls, 2)
+  } finally {
+    globalThis.fetch = originalFetch
+    restoreNavigator()
+  }
+})
+
+test('account change during API refresh expires the old local session', async () => {
+  const originalFetch = globalThis.fetch
+  const restoreNavigator = setNavigator({ locks: serialLocks() })
+  let expired = 0
+  let unavailable = 0
+
+  globalThis.fetch = async (url) => {
+    const path = String(url)
+
+    if (path.endsWith('/api/auth/login')) {
+      return jsonResponse({
+        accessToken: 'citizen-access',
+        user: { id: 'citizen-1', role: 'CITIZEN' },
+      })
+    }
+
+    if (path.endsWith('/api/private')) {
+      return jsonResponse({
+        code: 'TOKEN_EXPIRED',
+        message: 'Access token expired.',
+      }, 401)
+    }
+
+    if (path.endsWith('/api/auth/refresh')) {
+      return jsonResponse({
+        accessToken: 'officer-access',
+        user: { id: 'officer-1', role: 'OFFICER' },
+      })
+    }
+
+    throw new Error(`Unexpected request: ${path}`)
+  }
+
+  try {
+    const client = await importClient()
+
+    client.setSessionExpiredHandler(() => { expired += 1 })
+    client.setSessionUnavailableHandler(() => { unavailable += 1 })
+
+    await client.login('citizen@example.invalid', 'synthetic-password')
+
+    await assert.rejects(
+      client.apiRequest('/api/private'),
+      (error) => error.code === 'SESSION_CHANGED',
+    )
+
+    assert.equal(expired, 1, 'the old local session must be expired')
+    assert.equal(unavailable, 0, 'an account change is not a temporary outage')
+  } finally {
+    globalThis.fetch = originalFetch
+    restoreNavigator()
+  }
+})

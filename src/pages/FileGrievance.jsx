@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, Droplets, Zap, Trash2, Car, MoreHorizontal, CloudUpload, Camera, Check, X, FileText,
   ShieldCheck, Copy, CalendarClock, Building2, MapPin, LocateFixed, Loader2, RotateCcw,
@@ -39,6 +39,7 @@ function CameraSheet({ open, onClose, onCapture, onFallbackFiles }) {
 
     const start = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
+        clearTimeout(timer)
         setErr('This browser cannot open the camera directly. Use the camera app button below.')
         return
       }
@@ -181,6 +182,7 @@ export default function FileGrievance() {
   const [geo, setGeo] = useState({ status: 'idle', message: '' })
   const [evidence, setEvidence] = useState([])
   const [cameraOpen, setCameraOpen] = useState(false)
+  const closeCamera = useCallback(() => setCameraOpen(false), [])
   const [createdGrievance, setCreatedGrievance] = useState(null)
   const [evidenceUpload, setEvidenceUpload] = useState({ status: 'idle', items: [], error: '' })
   const [copied, setCopied] = useState(false)
@@ -426,7 +428,7 @@ export default function FileGrievance() {
             <div className="flex items-start gap-3">
               <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-clay" />
               <div>
-                <p className="font-semibold text-ink">{cat.label} · {createdGrievance.department}</p>
+                <p className="font-semibold text-ink">{cat.label} · {createdGrievance.department || 'Awaiting assignment'}</p>
                 <p className="text-xs text-muted">The grievance is filed and awaiting assignment. The SLA clock starts when an officer is first assigned.</p>
               </div>
             </div>
@@ -806,7 +808,7 @@ export default function FileGrievance() {
       {cameraOpen && (
         <CameraSheet
           open={cameraOpen}
-          onClose={() => setCameraOpen(false)}
+          onClose={closeCamera}
           onCapture={onCapture}
           onFallbackFiles={(fl) => onFiles(fl, 'camera')}
         />

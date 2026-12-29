@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { buildSeed, CATEGORIES, BASE_TREND, BASE_DEPTS, BASE_NOTIFICATIONS, OFFICERS } from './data.js'
 import { apiRequest, bootstrapSession, clearClientSession, login as apiLogin, logout as apiLogout,
-  rebootstrapSession, setAuthChangeHandler, setSessionExpiredHandler } from './api/client.js'
+  rebootstrapSession, setAuthChangeHandler, setSessionExpiredHandler,
+  setSessionUnavailableHandler } from './api/client.js'
 
 const THEME_KEY = 'the-loop-theme'
 
@@ -253,8 +254,24 @@ export function AppProvider({ children }) {
     document.documentElement.classList.toggle('dark', state.theme === 'dark')
   }, [state.theme])
 
+  const retrySession = useCallback(async () => {
+    setSession((current) => ({ ...current, status: 'loading' }))
+
+    try {
+      const user = await rebootstrapSession()
+      setSession(user
+        ? { status: 'authenticated', user }
+        : { status: 'unauthenticated', user: null })
+      return user
+    } catch {
+      setSession((current) => ({ ...current, status: 'unavailable' }))
+      return null
+    }
+  }, [])
+
   useEffect(() => {
     let mounted = true
+
     const expire = () => {
       if (!mounted) return
       clearClientSession()
@@ -263,27 +280,57 @@ export function AppProvider({ children }) {
       setCitizenGrievances({ userId: null, items: [], total: 0, status: 'idle', error: null })
       setSession({ status: 'unauthenticated', user: null })
     }
+
+    const unavailable = () => {
+      if (!mounted) return
+      setSession((current) => ({ ...current, status: 'unavailable' }))
+    }
+
     setSessionExpiredHandler(expire)
+    setSessionUnavailableHandler(unavailable)
+
     const removeAuthChangeHandler = setAuthChangeHandler(async (type) => {
       if (!mounted) return
+
       if (type !== 'session-changed') {
         expire()
         return
       }
+
       clearClientSession()
       dispatch({ type: 'RESET' })
       citizenListRevision.current += 1
       setCitizenGrievances({ userId: null, items: [], total: 0, status: 'idle', error: null })
       setSession({ status: 'loading', user: null })
-      const user = await rebootstrapSession()
-      if (mounted) setSession(user ? { status: 'authenticated', user } : { status: 'unauthenticated', user: null })
+
+      try {
+        const user = await rebootstrapSession()
+        if (mounted) {
+          setSession(user
+            ? { status: 'authenticated', user }
+            : { status: 'unauthenticated', user: null })
+        }
+      } catch {
+        if (mounted) setSession({ status: 'unavailable', user: null })
+      }
     })
-    bootstrapSession().then((user) => {
-      if (mounted) setSession(user ? { status: 'authenticated', user } : { status: 'unauthenticated', user: null })
-    })
+
+    bootstrapSession()
+      .then((user) => {
+        if (mounted) {
+          setSession(user
+            ? { status: 'authenticated', user }
+            : { status: 'unauthenticated', user: null })
+        }
+      })
+      .catch(() => {
+        if (mounted) setSession({ status: 'unavailable', user: null })
+      })
+
     return () => {
       mounted = false
       setSessionExpiredHandler(null)
+      setSessionUnavailableHandler(null)
       removeAuthChangeHandler()
     }
   }, [])
@@ -367,9 +414,19 @@ export function AppProvider({ children }) {
     citizenListRevision.current += 1
     try { await apiLogout() } catch { /* Local sign-out still completes when the API is unavailable. */ }
   }
-  const api = useMemo(() => ({ state, dispatch, session, signIn, signOut, apiRequest,
-    citizenGrievances, refreshCitizenGrievances, rememberCitizenGrievance }),
-  [state, session, citizenGrievances, refreshCitizenGrievances, rememberCitizenGrievance])
+  const api = useMemo(() => ({
+    state,
+    dispatch,
+    session,
+    signIn,
+    signOut,
+    retrySession,
+    apiRequest,
+    citizenGrievances,
+    refreshCitizenGrievances,
+    rememberCitizenGrievance,
+  }),
+  [state, session, citizenGrievances, refreshCitizenGrievances, rememberCitizenGrievance, retrySession])
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>
 }
 

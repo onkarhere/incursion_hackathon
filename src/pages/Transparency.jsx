@@ -69,7 +69,9 @@ export default function Transparency() {
   return <div className="mx-auto w-full max-w-[1240px] px-5 pb-10 pt-5 md:px-6 md:pt-8 lg:px-8 lg:pt-10">
     <div className="md:rounded-[32px] md:border md:border-line md:bg-surface md:p-8 md:shadow-card lg:p-10">
       <div className="flex items-center justify-between"><div><h1 className="text-[22px] font-bold text-ink lg:font-serif lg:text-[34px] lg:font-semibold">Transparency</h1><p className="mt-1 hidden text-sm text-muted lg:block">Privacy-protected aggregates from recorded grievance lifecycle events. No individual case details are displayed.</p></div><span className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-surface2 text-ink"><BarChart3 className="h-5 w-5" /></span></div>
-      <p className="mt-3 text-[11.5px] leading-relaxed text-muted">Counts from 1 to 4 are withheld. Rates and durations are shown only when their full sample can be reported safely. Department totals count grievances by their routed department.</p>
+      <p className="mt-3 text-[11.5px] leading-relaxed text-muted">
+  Counts below the minimum public sample size are withheld. Rates and durations are shown only when their full sample can be reported safely. Department totals count grievances by their routed department.
+</p>
 
       <div className="mt-5 inline-flex w-full rounded-full border border-line bg-surface2 p-1 sm:w-auto" role="tablist">{TABS.map((item) => <button key={item} role="tab" aria-selected={tab === item} onClick={() => setTab(item)} className={'flex-1 rounded-full px-5 py-2.5 text-[13.5px] font-semibold transition sm:flex-none ' + (tab === item ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{item}</button>)}</div>
 

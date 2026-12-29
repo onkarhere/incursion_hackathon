@@ -8,7 +8,7 @@ import { assignGrievance } from '../services/assignment.service.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const STATUSES = new Set(['FILED','ASSIGNED','IN_PROGRESS','AWAITING_CITIZEN_VERIFICATION','DISPUTED','VERIFIED_RESOLVED'])
-const CATEGORIES = new Set(['roads','water','electricity','garbage','traffic','other'])
+const CATEGORIES = new Set(['roads','water','electricity','garbage','traffic','posters','other'])
 const asyncRoute = (fn) => (req,res,next) => Promise.resolve(fn(req,res,next)).catch(next)
 const error = (res, req, status, code, message) => sendAuthError(res,status,code,message,req.requestId)
 

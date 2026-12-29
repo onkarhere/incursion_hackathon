@@ -15,6 +15,7 @@ const rules = [
   ['Electricity default', 'electricity', 48, 'MSEDCL'],
   ['Garbage default', 'garbage', 48, 'SWD'],
   ['Traffic default', 'traffic', 120, 'TP'],
+  ['Illegal Posters default', 'posters', 72, 'PMC'],
   ['Other default', 'other', 168, 'GA'],
 ]
 
