@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, Building2, CalendarDays, Check, Clock, FileText, Loader2, Search, ShieldCheck } from 'lucide-react'
 import { useApp, fmtDate, timeAgo } from '../store.jsx'
 import { navigate } from '../App.jsx'
-import { StatusBadge, Btn, SectionLabel } from '../components/ui.jsx'
+import { StatusStamp, Btn, SectionLabel } from '../components/ui.jsx'
 import { CATEGORIES } from '../data.js'
 import { getPublicTracking } from '../api/publicTracking.js'
 import { parseRetryAfter } from '../api/client.js'
@@ -48,7 +48,7 @@ function SearchPanel({ go }) {
         {recent.map((g) => <a key={g.id} href={'#/complaint/' + encodeURIComponent(g.id)} className="flex items-center gap-3 rounded-2xl border border-line bg-bg p-3 transition hover:border-clay/50">
           <div className="h-11 w-12 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-[#d9b18a] to-[#8a5a34]"><img src={CATEGORIES.find((c) => c.id === g.category)?.image || '/img/thumb-road.jpg'} alt="" className="h-full w-full object-cover" /></div>
           <div className="min-w-0 flex-1"><p className="truncate text-[13.5px] font-semibold text-ink">{g.title}</p><p className="truncate text-[11.5px] text-muted">{g.trackingId} · {timeAgo(g.updatedAt || g.createdAt)}</p></div>
-          <StatusBadge status={UI_STATUS[g.status] || 'filed'} short className="h-6 shrink-0 px-2 text-[10.5px]" />
+          <StatusStamp status={UI_STATUS[g.status] || 'filed'} className="shrink-0 px-2 py-0.5 text-[9.5px] tracking-[0.12em]" />
         </a>)}
       </div>
     </>
@@ -105,7 +105,7 @@ function PublicDetail({ trackingId }) {
   const pendingCitizen = data.status === 'AWAITING_CITIZEN_VERIFICATION'
   return <div className="animate-rise">
     <div className="flex items-center justify-between"><div className="flex items-center gap-3"><a href="#/track" aria-label="Back to search" className="grid h-10 w-10 place-items-center rounded-full text-ink hover:bg-surface2 md:hidden"><ArrowLeft className="h-5 w-5" /></a><div className="hidden md:block"><SectionLabel>Public status</SectionLabel></div></div>{own && <a href={'#/complaint/' + encodeURIComponent(own.id)} className="inline-flex items-center gap-1.5 text-xs font-semibold text-clay hover:underline">Private details <ArrowRight className="h-3.5 w-3.5" /></a>}</div>
-    <div className="mt-5 flex items-center gap-4 rounded-[24px] border border-line bg-bg p-4 md:p-5"><div className="grid h-[70px] w-[74px] shrink-0 place-items-center rounded-2xl bg-surface2 text-clay"><FileText className="h-7 w-7" /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="font-serif text-[15.5px] font-bold tracking-wide text-ink md:text-[17px]">{data.trackingId}</span><StatusBadge status={uiStatus} className="ml-auto px-2 py-0.5 text-[10.5px] md:px-3 md:py-1 md:text-xs" /></div><p className="mt-1 text-sm font-medium text-ink">{STATUS_TEXT[data.status] || data.status}</p><p className="mt-1 text-xs text-muted">Filed {fmtDate(data.filedAt)}</p></div></div>
+    <div className="mt-5 flex items-center gap-4 rounded-[24px] border border-line bg-bg p-4 md:p-5"><div className="grid h-[70px] w-[74px] shrink-0 place-items-center rounded-2xl bg-surface2 text-clay"><FileText className="h-7 w-7" /></div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="font-serif text-[15.5px] font-bold tracking-wide text-ink md:text-[17px]">{data.trackingId}</span><StatusStamp status={uiStatus} className="ml-auto shrink-0 px-1.5 py-0.5 text-[9px] tracking-[0.08em] md:px-3 md:py-1 md:text-[11px] md:tracking-[0.16em]" /></div><p className="mt-1 text-sm font-medium text-ink">{STATUS_TEXT[data.status] || data.status}</p><p className="mt-1 text-xs text-muted">Filed {fmtDate(data.filedAt)}</p></div></div>
     <div className="mt-3 grid gap-3 sm:grid-cols-2"><div className="flex items-start gap-3 rounded-2xl border border-line bg-bg p-4"><Building2 className="mt-0.5 h-4 w-4 shrink-0 text-clay" /><div><p className="text-[11px] text-muted">Department</p><p className="text-sm font-semibold text-ink">{data.department || 'Not assigned'}</p></div></div><div className="flex items-start gap-3 rounded-2xl border border-line bg-bg p-4"><CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-clay" /><div><p className="text-[11px] text-muted">Last updated</p><p className="text-sm font-semibold text-ink">{fmtDate(data.updatedAt)}</p></div></div></div>
     {pendingCitizen && <div className="mt-4 flex items-start gap-3 rounded-2xl border border-clay/30 bg-[var(--amber-soft)] p-4"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-clay" /><p className="text-sm leading-relaxed text-ink">An officer has submitted a resolution claim. The grievance remains unverified until you respond.</p></div>}
     {data.status === 'VERIFIED_RESOLVED' && <div className="mt-4 flex items-start gap-3 rounded-2xl border border-sage/30 bg-sagesoft p-4"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-sage" /><p className="text-sm leading-relaxed text-ink">The citizen verified the resolution. This is distinct from an officer’s resolution claim.</p></div>}

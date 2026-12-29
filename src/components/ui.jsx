@@ -44,6 +44,34 @@ export function StatusBadge({ status, className = '', short = false }) {
   )
 }
 
+const STAMP_INK = {
+  resolved: { color: 'var(--sage)', tilt: '-5deg' },
+  verified: { color: 'var(--sage)', tilt: '-4deg' },
+  in_progress: { color: 'var(--amber)', tilt: '2.4deg' },
+  awaiting_verification: { color: 'var(--amber)', tilt: '2.4deg' },
+  disputed: { color: 'var(--danger)', tilt: '-3.5deg' },
+  filed: { color: 'var(--muted)', tilt: '2deg' },
+  assigned: { color: 'var(--muted)', tilt: '-2deg' },
+}
+
+export function StatusStamp({ status, className = '' }) {
+  const s = STATUS[status] || STATUS.filed
+  const ink = STAMP_INK[status] || STAMP_INK.filed
+
+  return (
+    <span
+      className={'stamp inline-flex items-center justify-center rounded-[7px] border-2 px-3 py-1 text-[11px] font-bold uppercase leading-none tracking-[0.16em] whitespace-nowrap ' + className}
+      style={{
+        color: ink.color,
+        borderColor: ink.color,
+        transform: `rotate(${ink.tilt})`,
+      }}
+    >
+      {s.label}
+    </span>
+  )
+}
+
 export function SectionLabel({ children, className = '' }) {
   return (
     <div className={'flex items-center gap-3 ' + className}>
