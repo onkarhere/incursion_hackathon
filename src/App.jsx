@@ -40,7 +40,7 @@ function navigationFor(role) {
   nav.push({ label: 'About', to: 'about' })
   return nav
 }
-function Header({ route, onLogin, onAbout }) {
+function Header({ route, onLogin, onDemo, onAbout }) {
   const { state, session, dispatch } = useApp()
   const dark = state.theme === 'dark'
   const nav = navigationFor(session.user?.role)
@@ -87,9 +87,14 @@ function Header({ route, onLogin, onAbout }) {
               <span className="hidden lg:inline">{(session.user.displayName || session.user.email).split(' ')[0]}</span>
             </a>
           ) : (
-            <button onClick={onLogin} className="h-10 rounded-full bg-brand px-5 text-sm font-semibold text-brandink transition hover:opacity-90 lg:px-7">
-              Login
-            </button>
+            <div className="flex items-center gap-2">
+              <button onClick={onDemo} className="h-10 rounded-full border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:bg-surface2">
+                Explore Demo
+              </button>
+              <button onClick={onLogin} className="h-10 rounded-full bg-brand px-5 text-sm font-semibold text-brandink transition hover:opacity-90 lg:px-7">
+                Login
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -162,7 +167,7 @@ function LoginSheet({ open, onClose }) {
     }
   }
   return (
-    <Sheet open={open} onClose={onClose} title="Welcome to The Loop">
+    <Sheet open={open} onClose={() => onClose()} title="Welcome to The Loop">
       <p className="mb-5 text-sm text-muted">
         Sign in with the email and password for your provisioned synthetic account.
       </p>
@@ -181,6 +186,149 @@ function LoginSheet({ open, onClose }) {
   )
 }
 
+function DemoSheet({ open, onClose }) {
+  const { enterDemo } = useApp()
+  const [step, setStep] = useState('role')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+
+  const officerAccounts = [
+    { label: 'Pune Municipal Corporation', short: 'PMC', key: 'OFFICER_PMC' },
+    { label: 'MSEDCL · Electricity', short: 'MSEDCL', key: 'OFFICER_MSEDCL' },
+    { label: 'Water Supply Board', short: 'Water Supply', key: 'OFFICER_WATER' },
+    { label: 'Solid Waste Department', short: 'Garbage', key: 'OFFICER_GARBAGE' },
+    { label: 'Traffic Police', short: 'Traffic', key: 'OFFICER_TRAFFIC' },
+    { label: 'General Administration', short: 'Administration', key: 'OFFICER_ADMIN' },
+  ]
+
+  const close = () => {
+    if (pending) return
+    setStep('role')
+    setError('')
+    onClose()
+  }
+
+  const launch = async (demoKey, destination) => {
+    if (pending) return
+
+    setPending(true)
+    setError('')
+
+    try {
+      await enterDemo(demoKey)
+      setStep('role')
+      onClose()
+      navigate(destination)
+    } catch (err) {
+      setError(
+        err?.code === 'RATE_LIMITED'
+          ? 'Too many demo requests. Please wait a moment and try again.'
+          : err?.message || 'Unable to open this demo workspace. Please try again.'
+      )
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <Sheet open={open} onClose={close} title="Explore The Loop">
+      <p className="mb-5 text-sm leading-relaxed text-muted">
+        Enter a workspace using a synthetic demo identity. No password or registration required.
+      </p>
+
+      {step === 'role' ? (
+        <div className="space-y-3">
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => void launch('CITIZEN', 'profile')}
+            className="w-full rounded-2xl border border-line bg-surface p-4 text-left transition hover:border-clay hover:bg-surface2"
+          >
+            <span className="block font-semibold text-ink">Citizen</span>
+            <span className="mt-1 block text-sm text-muted">File grievances, track progress and verify resolutions.</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => setStep('officer')}
+            className="w-full rounded-2xl border border-line bg-surface p-4 text-left transition hover:border-clay hover:bg-surface2"
+          >
+            <span className="block font-semibold text-ink">Officer</span>
+            <span className="mt-1 block text-sm text-muted">Choose a department and explore its officer workspace.</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => void launch('ASSIGNER', 'assignments')}
+            className="w-full rounded-2xl border border-line bg-surface p-4 text-left transition hover:border-clay hover:bg-surface2"
+          >
+            <span className="block font-semibold text-ink">Assigner</span>
+            <span className="mt-1 block text-sm text-muted">Review unassigned grievances and allocate officers.</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => void launch('OVERSIGHT', 'transparency')}
+            className="w-full rounded-2xl border border-line bg-surface p-4 text-left transition hover:border-clay hover:bg-surface2"
+          >
+            <span className="block font-semibold text-ink">Oversight</span>
+            <span className="mt-1 block text-sm text-muted">Explore transparency and accountability reporting.</span>
+          </button>
+        </div>
+      ) : (
+        <div>
+          <button
+            type="button"
+            onClick={() => {
+              setStep('role')
+              setError('')
+            }}
+            className="mb-4 text-sm font-semibold text-clay hover:underline"
+          >
+            ← Back to roles
+          </button>
+
+          <p className="mb-3 text-sm font-semibold text-ink">Choose an officer department</p>
+
+          <div className="space-y-2">
+            {officerAccounts.map((account) => (
+              <button
+                key={account.key}
+                type="button"
+                disabled={pending}
+                onClick={() => void launch(account.key, 'officer')}
+                className="flex w-full items-center justify-between rounded-xl border border-line bg-surface px-4 py-3 text-left text-sm font-medium text-ink transition hover:border-clay hover:bg-surface2 disabled:opacity-50"
+              >
+                <span>{account.label}</span>
+                <span className="text-xs text-muted">{account.short} →</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {pending && (
+        <p className="mt-4 text-center text-sm text-muted" role="status">
+          Opening demo workspace…
+        </p>
+      )}
+
+      {error && (
+        <p className="mt-4 rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger" role="alert">
+          {error}
+        </p>
+      )}
+
+      <p className="mt-5 text-center text-xs text-muted">
+        Synthetic demonstration data · No public registration
+      </p>
+    </Sheet>
+  )
+}
+
 function AccessNotice({ role, required }) {
   return <section className="mx-auto max-w-xl px-5 py-20 text-center"><div className="rounded-[28px] border border-line bg-surface p-8 shadow-card"><h1 className="font-serif text-3xl font-semibold">Workspace unavailable</h1><p className="mt-3 text-sm leading-relaxed text-muted">This route is for {required}. You are signed in as {role}.</p><a href="#/" className="mt-6 inline-flex rounded-full bg-brand px-5 py-3 text-sm font-semibold text-brandink">Return home</a></div></section>
 }
@@ -189,30 +337,44 @@ export default function App() {
   const route = useRoute()
   const { state, session, signOut, retrySession } = useApp()
   const [loginOpen, setLoginOpen] = useState(false)
+  const [demoOpen, setDemoOpen] = useState(false)
+  const loginDismissed = useRef(false)
   const returnTo = useRef('profile')
 
-  const openLogin = (target = 'profile') => {
-    returnTo.current = target
-    setLoginOpen(true)
+ const openLogin = (target = 'profile') => {
+  loginDismissed.current = false
+  returnTo.current = target
+  setLoginOpen(true)
+}
+
+const closeLogin = (success = false) => {
+  setLoginOpen(false)
+
+  if (success) {
+    loginDismissed.current = false
+    navigate(returnTo.current || 'profile')
+  } else {
+    loginDismissed.current = true
+    navigate('')
   }
-  const closeLogin = (success = false) => {
-    setLoginOpen(false)
-    if (success) navigate(returnTo.current || 'profile')
-  }
+}
 
   const seg = route.split('/')
   const roleForRoute = route === 'file' || route === 'profile' || seg[0] === 'complaint' ? 'CITIZEN'
     : route === 'officer' || route.startsWith('officer/') ? 'OFFICER'
       : route === 'assignments' ? 'ASSIGNER' : null
-  useEffect(() => {
-    if (session.status === 'loading' || session.status === 'unavailable' || !roleForRoute) return
-    if (!session.user) {
+useEffect(() => {
+  if (session.status === 'loading' || session.status === 'unavailable' || !roleForRoute) return
+
+  if (!session.user) {
+    navigate('')
+
+    if (!loginDismissed.current) {
       returnTo.current = route
-      navigate('')
       setLoginOpen(true)
     }
-  }, [route, session.status, session.user, roleForRoute])
-
+  }
+}, [route, session.status, session.user, roleForRoute])
   let page
 if (session.status === 'loading') {
   page = <div className="mx-auto max-w-xl px-5 py-24 text-center text-sm text-muted" role="status">Restoring session…</div>
@@ -235,7 +397,12 @@ if (session.status === 'loading') {
       </div>
     </section>
   )
-} else if (route === '') page = <Home onLogin={() => openLogin('profile')} />
+} else if (route === '') page = (
+    <Home
+      onLogin={() => openLogin('profile')}
+      onDemo={() => setDemoOpen(true)}
+    />
+  )
   else if (route === 'file') page = <FileGrievance />
   else if (seg[0] === 'track') page = <Track id={seg[1] ? decodeURIComponent(seg[1]) : ''} />
   else if (seg[0] === 'complaint') page = <ComplaintDetails id={decodeURIComponent(seg[1] || '')} />
@@ -243,7 +410,12 @@ if (session.status === 'loading') {
   else if (route === 'profile') page = <Profile onLogin={() => openLogin('profile')} />
   else if (route === 'assignments') page = session.user?.role === 'ASSIGNER' ? <Assignments /> : <AccessNotice role={session.user?.role || 'Guest'} required="ASSIGNER" />
   else if (seg[0] === 'officer') page = session.user?.role === 'OFFICER' ? <Officer id={seg[1] ? decodeURIComponent(seg[1]) : ''} /> : <AccessNotice role={session.user?.role || 'Guest'} required="OFFICER" />
-  else page = <Home onLogin={() => openLogin('profile')} />
+  else page = (
+    <Home
+      onLogin={() => openLogin('profile')}
+      onDemo={() => setDemoOpen(true)}
+    />
+  )
 
   if (roleForRoute && (session.status === 'authenticated' || session.status === 'unauthenticated')) {
     if (!session.user) page = <Home onLogin={() => openLogin(route)} />
@@ -262,7 +434,12 @@ if (session.status === 'loading') {
   return (
     <div className="min-h-screen bg-bg text-ink">
       <a href="#/" className="sr-only focus:not-sr-only">Skip to content</a>
-      <Header route={route} onLogin={() => openLogin('profile')} onAbout={onAbout} />
+      <Header
+        route={route}
+        onLogin={() => openLogin('profile')}
+        onDemo={() => setDemoOpen(true)}
+        onAbout={onAbout}
+      />
       <main className="pb-28 md:pb-0">{page}</main>
 
       <footer className="hidden border-t border-line bg-bg2/60 md:block">
@@ -284,6 +461,7 @@ if (session.status === 'loading') {
 
       <MobileNav route={route} role={session.user?.role} />
       <LoginSheet open={loginOpen} onClose={closeLogin} />
+      <DemoSheet open={demoOpen} onClose={() => setDemoOpen(false)} />
     </div>
   )
 }
