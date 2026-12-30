@@ -1,9 +1,11 @@
+import { uploadEvidenceDirect } from '../api/evidence.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ArrowLeft, ArrowRight, Briefcase, Building2, CalendarDays, Check, Clock, FileText, Hourglass, MapPin, RefreshCw, ShieldAlert, ShieldCheck, Upload, UserRound } from 'lucide-react'
 import { useApp, fmtDate, timeAgo } from '../store.jsx'
 import { navigate } from '../App.jsx'
 import { SectionLabel } from '../components/ui.jsx'
 import { CATEGORIES } from '../data.js'
+
 
 const PAGE_SIZE = 100
 const MAX_FILE_SIZE = 10 * 1024 * 1024
@@ -182,31 +184,55 @@ function CasePanel({ grievance, officerName, onBack, onRefresh }) {
     setWorkflowFiles(workflow, combined)
   }
 
-  async function uploadEvidence(workflow) {
-    const files = workflow === 'action' ? actionFiles : attemptFiles
-    const alreadyUploaded = workflow === 'action' ? actionEvidence : attemptEvidence
-    if (!files.length) return alreadyUploaded
-    setBusyLabel('Uploading evidence…')
-    const form = new FormData()
-    for (const file of files) form.append('files', file)
-    const response = await apiRequest(`/api/officer/grievances/${encodeURIComponent(g.id)}/evidence`, { method: 'POST', body: form })
-    const returned = response?.data?.items
-    if (!Array.isArray(returned) || returned.length !== files.length || returned.some((item) => !item.id)) {
-      throw new Error('The evidence upload response was incomplete. Refresh the grievance before retrying.')
+ async function uploadEvidence(workflow) {
+  const files = workflow === 'action' ? actionFiles : attemptFiles
+  const alreadyUploaded = workflow === 'action' ? actionEvidence : attemptEvidence
+
+  if (!files.length) return alreadyUploaded
+
+  setBusyLabel('Uploading evidence…')
+
+  const returned = []
+
+  for (const file of files) {
+    try {
+      let item = completedEvidenceUploads.current.get(file)
+
+      if (!item) {
+        item = await uploadEvidenceDirect({
+          preparePath: `/api/officer/grievances/${encodeURIComponent(g.id)}/evidence/prepare`,
+          finalizePath: `/api/officer/grievances/${encodeURIComponent(g.id)}/evidence/finalize`,
+          file,
+        })
+
+        completedEvidenceUploads.current.set(file, item)
+      }
+
+      returned.push(item)
+    } catch (error) {
+      throw error
     }
-    const combined = [...alreadyUploaded, ...returned]
-    if (workflow === 'action') {
-      setActionEvidence(combined)
-      setActionFiles([])
-      setActionFileError('')
-    } else {
-      setAttemptEvidence(combined)
-      setAttemptFiles([])
-      setAttemptFileError('')
-    }
-    setNotice({ tone: 'amber', text: `${returned.length} evidence file${returned.length === 1 ? '' : 's'} uploaded. They are not linked until the ${workflow === 'action' ? 'action' : 'resolution attempt'} is submitted.` })
-    return combined
   }
+
+  const combined = [...alreadyUploaded, ...returned]
+
+  if (workflow === 'action') {
+    setActionEvidence(combined)
+    setActionFiles([])
+    setActionFileError('')
+  } else {
+    setAttemptEvidence(combined)
+    setAttemptFiles([])
+    setAttemptFileError('')
+  }
+
+  setNotice({
+    tone: 'amber',
+    text: `${returned.length} evidence file${returned.length === 1 ? '' : 's'} uploaded. They are not linked until the ${workflow === 'action' ? 'action' : 'resolution attempt'} is submitted.`,
+  })
+
+  return combined
+}
 
   function failMutation(error, workflow, evidenceWasUploaded, phase) {
     if (error?.status === 409) {
@@ -392,6 +418,7 @@ function groupBy(items, key) {
 }
 
 export default function Officer({ id }) {
+  const completedEvidenceUploads = useRef(new WeakMap())
   const { apiRequest, session } = useApp()
   const userId = session.user?.id || ''
   const [filter, setFilter] = useState('')

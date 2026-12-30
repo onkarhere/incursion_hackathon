@@ -133,17 +133,54 @@ export default function ComplaintDetails({ id }) {
   }
 
   const downloadEvidence = async (item) => {
-    if (downloading) return
-    setDownloading(item.id); setDownloadError('')
+  if (downloading) return
+
+  setDownloading(item.id)
+  setDownloadError('')
+
+  try {
+    // First try the signed Supabase download URL.
     try {
-      const blob = await apiRequest(`/api/evidence/${encodeURIComponent(item.id)}`, { responseType: 'blob' })
+      const response = await apiRequest(
+        `/api/evidence/${encodeURIComponent(item.id)}/url`
+      )
+
+      const downloadUrl = response?.data?.item?.url
+
+      if (!downloadUrl) {
+        throw new Error('The server did not return a download URL.')
+      }
+
+      const link = document.createElement('a')
+      link.href = downloadUrl
+      link.rel = 'noopener'
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+
+    } catch (signedUrlError) {
+      // Fall back to the existing backend download route.
+      const blob = await apiRequest(
+        `/api/evidence/${encodeURIComponent(item.id)}`,
+        { responseType: 'blob' }
+      )
+
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
-      link.href = url; link.download = item.filename; document.body.appendChild(link); link.click(); link.remove()
+      link.href = url
+      link.download = item.filename
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-    } catch (error) { setDownloadError(errorMessage(error)) }
-    finally { setDownloading(null) }
+    }
+  } catch (error) {
+    setDownloadError(errorMessage(error))
+  } finally {
+    setDownloading(null)
   }
+}
 
   const grievance = state.userId === userId ? state.grievance : null
   if (state.status === 'loading' || (userId && state.userId !== userId)) return <div className="min-h-screen bg-bg px-5 py-24 text-center text-muted" role="status"><Loader2 className="mx-auto h-7 w-7 animate-spin text-clay" /><p className="mt-3 text-sm">Loading grievance details…</p></div>

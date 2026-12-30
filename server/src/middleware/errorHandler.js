@@ -13,11 +13,11 @@ export function errorHandler(error, req, res, next) {
     })
   }
 
-  console.error('[api] Unhandled request error.', {
-    name: error?.name,
-    code: error?.code,
-    constraint: error?.constraint,
-  })
+console.error('[api] Unhandled request error.', {
+  name: error?.name,
+  code: error?.code,
+  constraint: error?.constraint,
+})
   return res.status(500).json({
     error: { code: 'INTERNAL_ERROR', message: 'An unexpected server error occurred.', details: [], requestId: req.requestId },
   })

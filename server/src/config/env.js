@@ -18,6 +18,29 @@ const allowedEnvironments = new Set(['development', 'test', 'production'])
 const nodeEnv = process.env.NODE_ENV ?? 'development'
 const publicDemoEnabled = process.env.PUBLIC_DEMO_ENABLED === 'true'
 
+const evidenceStorageProvider = process.env.EVIDENCE_STORAGE_PROVIDER ?? 'local'
+
+if (!['local', 'supabase'].includes(evidenceStorageProvider)) {
+  throw new Error('EVIDENCE_STORAGE_PROVIDER must be local or supabase.')
+}
+
+const supabaseUrl = process.env.SUPABASE_URL?.trim()
+const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY?.trim()
+const supabaseStorageBucket = process.env.SUPABASE_STORAGE_BUCKET?.trim() || 'grievance-evidence'
+
+if (evidenceStorageProvider === 'supabase') {
+  if (!supabaseUrl || !supabaseSecretKey) {
+    throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY are required when using Supabase storage.')
+  }
+
+  try {
+    const parsedUrl = new URL(supabaseUrl)
+    if (parsedUrl.protocol !== 'https:') throw new Error()
+  } catch {
+    throw new Error('SUPABASE_URL must be a valid HTTPS URL.')
+  }
+}
+
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535.')
 }
@@ -45,21 +68,30 @@ if(storageRelative===''||(!isAbsolute(storageRelative)&&storageRelative!=='..'&&
 }
 
 export const env = Object.freeze({
+  evidenceStorageProvider,
+  supabase: Object.freeze({
+    url: supabaseUrl,
+    secretKey: supabaseSecretKey,
+    bucket: supabaseStorageBucket,
+  }),
   nodeEnv,
   publicDemoEnabled,
   port,
   frontendOrigin,
   evidenceStorageDirectory,
-  database: Object.freeze({
-    host: process.env.PGHOST,
-    port: pgPort,
-    database: process.env.PGDATABASE,
-    user: process.env.PGUSER,
-    password: process.env.PGPASSWORD,
-    connectionTimeoutMillis: 3000,
-    idleTimeoutMillis: 30000,
-    max: 10,
-  }),
+ database: Object.freeze({
+  host: process.env.PGHOST,
+  port: pgPort,
+  database: process.env.PGDATABASE,
+  user: process.env.PGUSER,
+  password: process.env.PGPASSWORD,
+  ssl: {
+    rejectUnauthorized: true,
+  },
+  connectionTimeoutMillis: 3000,
+  idleTimeoutMillis: 30000,
+  max: 10,
+}),
 })
 
 export function getAuthSecrets() {

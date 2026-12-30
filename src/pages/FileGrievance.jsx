@@ -1,3 +1,4 @@
+import { uploadEvidenceDirect } from '../api/evidence.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, Droplets, Zap, Trash2, Car, MoreHorizontal, CloudUpload, Camera, Check, X, FileText,
@@ -170,6 +171,7 @@ function CameraSheet({ open, onClose, onCapture, onFallbackFiles }) {
 }
 
 export default function FileGrievance() {
+  const completedEvidenceUploads = useRef(new WeakMap())
   const { apiRequest, rememberCitizenGrievance, refreshCitizenGrievances } = useApp()
   const [step, setStep] = useState(0)
   const [categoryId, setCategoryId] = useState('')
@@ -299,28 +301,59 @@ export default function FileGrievance() {
   }
 
   const uploadEvidenceFiles = async (grievanceId, files) => {
-    if (!files.length) {
-      setEvidenceUpload({ status: 'complete', items: [], error: '' })
-      return true
-    }
-    const form = new FormData()
-    files.forEach((entry) => form.append('files', entry.file, entry.file.name))
-    setPending('uploading')
-    setEvidenceUpload({ status: 'uploading', items: [], error: '' })
-    try {
-      const response = await apiRequest(`/api/grievances/${grievanceId}/evidence`, { method: 'POST', body: form })
-      const items = response?.data?.items
-      if (!Array.isArray(items) || items.length !== files.length) throw new Error('The upload response did not include all evidence metadata.')
-      setEvidenceUpload({ status: 'complete', items, error: '' })
-      return true
-    } catch (err) {
-      const message = errorText(err)
-      setEvidenceUpload({ status: 'error', items: [], error: message })
-      return false
-    } finally {
-      setPending('')
-    }
+  if (!files.length) {
+    setEvidenceUpload({ status: 'complete', items: [], error: '' })
+    return true
   }
+
+  setPending('uploading')
+  setEvidenceUpload((current) => ({
+    ...current,
+    status: 'uploading',
+    error: '',
+  }))
+
+  const uploadedItems = []
+
+  try {
+    for (const entry of files) {
+      const file = entry.file
+
+      // Reuse completed uploads when retrying.
+      let item = completedEvidenceUploads.current.get(file)
+
+      if (!item) {
+        item = await uploadEvidenceDirect({
+          preparePath: `/api/grievances/${encodeURIComponent(grievanceId)}/evidence/prepare`,
+          finalizePath: `/api/grievances/${encodeURIComponent(grievanceId)}/evidence/finalize`,
+          file,
+        })
+
+        completedEvidenceUploads.current.set(file, item)
+      }
+
+      uploadedItems.push(item)
+    }
+
+    setEvidenceUpload({
+      status: 'complete',
+      items: uploadedItems,
+      error: '',
+    })
+
+    return true
+  } catch (err) {
+    setEvidenceUpload({
+      status: 'error',
+      items: uploadedItems,
+      error: errorText(err),
+    })
+
+    return false
+  } finally {
+    setPending('')
+  }
+}
 
   const handleSubmit = async () => {
     if (operationRef.current || createdGrievance || creationUncertain) return
