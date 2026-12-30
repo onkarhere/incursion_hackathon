@@ -1,7 +1,8 @@
-import { ArrowRight, Search, Check, Clock, BarChart3, Landmark, FileText, Users, Cog, ShieldCheck, CheckCircle2, Sparkles, UserRound } from 'lucide-react'
+import { ArrowRight, Search, Check, Clock, BarChart3, Landmark, FileText, Users, Cog, ShieldCheck, CheckCircle2, UserRound } from 'lucide-react'
 import { navigate } from '../App.jsx'
-import { SectionLabel, Logo } from '../components/ui.jsx'
+import { SectionLabel, Logo, StatusStamp } from '../components/ui.jsx'
 import { usePublicTransparency } from '../hooks/usePublicTransparency.js'
+import { useApp, timeAgo } from '../store.jsx'
 
 const STEPS = [
   { n: '1. Report', d: 'File a grievance and get a unique tracking ID.', icon: FileText, bg: '#f5e3d1', fg: '#5a3418' },
@@ -14,72 +15,48 @@ const STEPS = [
 
 function HowItWorksPanel() {
   return (
-    <div className="relative mx-auto max-w-[540px] rounded-[34px] border border-[#f2e0cf] bg-[#fbf1e5] p-5 pb-7 shadow-[0_18px_40px_-24px_rgba(120,80,45,0.35)] dark:border-line dark:bg-surface2 sm:p-8 sm:pb-9">
-      <div className="absolute bottom-[30px] left-[29px] top-[30px] w-[2px] rounded-full bg-[#e2d0bd] dark:bg-line sm:left-[33px]" />
+    <>
+      {/* Compact vertical lifecycle for mobile and tablet */}
+      <div className="lg:hidden">
+        <div className="relative mx-auto max-w-[540px] rounded-[34px] border border-[#f2e0cf] bg-[#fbf1e5] p-5 pb-7 shadow-[0_18px_40px_-24px_rgba(120,80,45,0.35)] dark:border-line dark:bg-surface2 sm:p-8 sm:pb-9">
+          <div className="absolute bottom-[30px] left-[29px] top-[30px] w-[2px] rounded-full bg-[#e2d0bd] dark:bg-line sm:left-[33px]" />
+          <ol className="relative">
+            {STEPS.map((s, i) => {
+              const Icon = s.icon
+              const last = i === STEPS.length - 1
+              return (
+                <li key={s.n} className={'relative z-10 flex items-center gap-4 sm:gap-5 ' + (last ? '-ml-3 mt-4 rounded-[24px] border border-[#d3e5c2] bg-[#e9f3dd] py-4 pl-3 pr-5 shadow-[0_12px_26px_-16px_rgba(47,109,70,0.45)] dark:border-sage/30 dark:bg-[#223227] sm:mt-5 sm:py-5 sm:pl-4 sm:pr-7' : '[&:not(:first-child)]:mt-3 sm:[&:not(:first-child)]:mt-4')}>
+                  <span className="relative z-10 grid h-[60px] w-[60px] shrink-0 place-items-center rounded-full" style={{ backgroundColor: s.bg, color: s.fg }}>
+                    <Icon className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={last ? 2.6 : 1.9} />
+                  </span>
+                  <div className={'min-w-0 flex-1 rounded-[24px] px-5 py-4 ' + (last ? '' : 'bg-[#fffaf4] shadow-[0_10px_24px_-14px_rgba(120,80,45,0.3)] ring-1 ring-[#f1e0cf]/80 dark:bg-surface dark:ring-line')}>
+                    <p className={'text-[15.5px] font-bold sm:text-[18px] ' + (last ? 'text-[#1f4a31] dark:text-[#d5ecd9]' : 'text-ink')}>{s.n}</p>
+                    <p className={'mt-0.5 text-[13px] leading-snug sm:text-[14.5px] ' + (last ? 'text-[#4f6d59] dark:text-muted' : 'text-muted')}>{s.d}</p>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        </div>
+      </div>
 
-      <ol className="relative">
+      {/* Five-step horizontal lifecycle for desktop */}
+      <div className="hidden w-full items-center gap-2 lg:flex">
         {STEPS.map((s, i) => {
           const Icon = s.icon
-          const last = i === STEPS.length - 1
-
           return (
-            <li
-              key={s.n}
-              className={
-                'relative z-10 flex items-center gap-4 sm:gap-5 ' +
-                (last
-                  ? '-ml-3 mt-4 rounded-[24px] border border-[#d3e5c2] bg-[#e9f3dd] py-4 pl-3 pr-5 shadow-[0_12px_26px_-16px_rgba(47,109,70,0.45)] dark:border-sage/30 dark:bg-[#223227] sm:mt-5 sm:py-5 sm:pl-4 sm:pr-7'
-                  : '[&:not(:first-child)]:mt-3 sm:[&:not(:first-child)]:mt-4')
-              }
-            >
-              <span
-                className="relative z-10 grid h-[60px] w-[60px] shrink-0 place-items-center rounded-full"
-                style={{
-                  backgroundColor: s.bg,
-                  color: s.fg,
-                }}
-              >
-                <Icon
-                  className="h-6 w-6 sm:h-7 sm:w-7"
-                  strokeWidth={last ? 2.6 : 1.9}
-                />
-              </span>
-
-              <div
-                className={
-                  'min-w-0 flex-1 rounded-[24px] px-5 py-4 ' +
-                  (last
-                    ? ''
-                    : 'bg-[#fffaf4] shadow-[0_10px_24px_-14px_rgba(120,80,45,0.3)] ring-1 ring-[#f1e0cf]/80 dark:bg-surface dark:ring-line')
-                }
-              >
-                <p
-                  className={
-                    'text-[15.5px] font-bold sm:text-[18px] ' +
-                    (last
-                      ? 'text-[#1f4a31] dark:text-[#d5ecd9]'
-                      : 'text-ink')
-                  }
-                >
-                  {s.n}
-                </p>
-
-                <p
-                  className={
-                    'mt-0.5 text-[13px] leading-snug sm:text-[14.5px] ' +
-                    (last
-                      ? 'text-[#4f6d59] dark:text-muted'
-                      : 'text-muted')
-                  }
-                >
-                  {s.d}
-                </p>
+            <div key={s.n} className="contents">
+              <div className="flex min-h-[210px] min-w-0 flex-1 flex-col rounded-[28px] px-5 py-6" style={{ backgroundColor: s.bg, color: s.fg }}>
+                <Icon className="mb-6 h-8 w-8 shrink-0" strokeWidth={1.9} />
+                <p className="text-[17px] font-bold leading-tight text-[#241914]">{s.n}</p>
+                <p className="mt-2 text-[14px] leading-snug text-[#4b4039]">{i === 0 ? 'File a grievance and get a tracking ID.' : i === 1 ? 'Department and officer are assigned.' : i === 2 ? 'Officer completes work and uploads proof.' : i === 3 ? 'Citizen verifies the work.' : 'Complaint officially closed.'}</p>
               </div>
-            </li>
+              {i < STEPS.length - 1 && <ArrowRight className="h-4 w-4 shrink-0 text-[#a99c91]" />}
+            </div>
           )
         })}
-      </ol>
-    </div>
+      </div>
+    </>
   )
 }
 
@@ -97,25 +74,125 @@ function homeStats(status, data) {
   ]
 }
 
-const SNAPSHOT_STATUSES = [
-  ['FILED', 'Filed'],
-  ['IN_PROGRESS', 'In progress'],
-  ['AWAITING_CITIZEN_VERIFICATION', 'Awaiting citizen'],
-  ['DISPUTED', 'Disputed'],
-  ['VERIFIED_RESOLVED', 'Verified resolved'],
-]
-
-function PublicSnapshot({ status, data, error, retry }) {
-  if (status === 'loading') return <p className="py-5 text-[13px] text-muted" role="status">Loading public aggregates…</p>
-  if (status === 'error') return <div className="py-4"><p className="text-[13px] text-danger">{error}</p><button type="button" onClick={retry} className="mt-2 text-xs font-semibold text-clay hover:underline">Retry aggregate load</button></div>
-  return <div className="divide-y divide-line">{SNAPSHOT_STATUSES.map(([code, label]) => {
-    const cell = data.lifecycleCounts.find((item) => item.status === code)
-    const value = !cell || cell.suppressed ? 'Withheld' : cell.count.toLocaleString()
-    return <div key={code} className="flex items-center justify-between gap-3 py-2.5"><span className="text-[13px] text-muted">{label}</span><span className="font-serif text-lg font-bold text-ink">{value}</span></div>
-  })}<p className="pt-3 text-[11px] text-muted">Aggregate totals only. Individual complaint activity is not shown here.</p></div>
+const ACTIVITY_STATUS = {
+  FILED: 'filed',
+  ASSIGNED: 'assigned',
+  IN_PROGRESS: 'in_progress',
+  AWAITING_CITIZEN_VERIFICATION: 'awaiting_verification',
+  DISPUTED: 'disputed',
+  VERIFIED_RESOLVED: 'verified',
 }
 
+const ACTIVITY_IMAGES = {
+  roads: '/img/cat-roads.jpg',
+  water: '/img/cat-water.jpg',
+  electricity: '/img/cat-electricity.jpg',
+  garbage: '/img/cat-garbage.jpg',
+  traffic: '/img/cat-traffic.jpg',
+  posters: '/img/cat-posters.jpg',
+  other: '/img/cat-other.jpg',
+}
+
+const ACTIVITY_SUBTITLE = {
+  FILED: 'Complaint filed',
+  ASSIGNED: 'Assigned to department',
+  IN_PROGRESS: 'Work in progress',
+  AWAITING_CITIZEN_VERIFICATION: 'Awaiting Citizen Verification',
+  DISPUTED: 'Disputed by Citizen',
+  VERIFIED_RESOLVED: 'Verified by Citizen',
+}
+
+function RecentActivity({ session, citizenGrievances, onLogin }) {
+  const isCitizen = session.status === 'authenticated' && session.user?.role === 'CITIZEN'
+
+  if (session.status === 'loading') {
+    return <p className="py-5 text-sm text-muted">Loading recent activity…</p>
+  }
+
+  if (session.status === 'unavailable') {
+    return <p className="py-5 text-sm text-muted">Your activity is temporarily unavailable.</p>
+  }
+
+  if (!isCitizen) {
+    return (
+      <div className="py-6 text-center">
+        <p className="text-sm text-muted">Sign in as a citizen to see your recent grievances.</p>
+        <button onClick={onLogin} className="mt-3 text-sm font-semibold text-clay hover:underline">
+          Sign in <ArrowRight className="inline h-3.5 w-3.5" />
+        </button>
+      </div>
+    )
+  }
+
+  if (citizenGrievances.status === 'loading' || citizenGrievances.status === 'idle') {
+    return <p className="py-5 text-sm text-muted">Loading your grievances…</p>
+  }
+
+  if (citizenGrievances.status === 'error') {
+    return <p className="py-5 text-sm text-danger">Could not load your recent activity.</p>
+  }
+
+  const items = [...citizenGrievances.items]
+    .sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt))
+    .slice(0, 3)
+
+  if (!items.length) {
+    return (
+      <div className="py-6 text-center">
+        <p className="text-sm text-muted">No grievances filed yet.</p>
+        <a href="#/file" className="mt-2 inline-block text-sm font-semibold text-clay hover:underline">
+          File your first grievance <ArrowRight className="inline h-3.5 w-3.5" />
+        </a>
+      </div>
+    )
+  }
+
+  return (
+    <div className="divide-y divide-line">
+      {items.map((g) => {
+        const stampStatus = ACTIVITY_STATUS[g.status] || 'filed'
+        return (
+          <a
+            key={g.id}
+            href={`#/complaint/${g.id}`}
+            className="group flex items-center gap-3 py-3.5 sm:gap-4"
+          >
+            <div className="h-[46px] w-[64px] shrink-0 overflow-hidden rounded-xl bg-surface2 sm:h-[52px] sm:w-[74px]">
+              <img
+                src={ACTIVITY_IMAGES[g.category] || ACTIVITY_IMAGES.other}
+                alt=""
+                loading="lazy"
+                className="h-full w-full object-cover transition group-hover:scale-105"
+              />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14px] font-semibold text-ink sm:text-[15px]">{g.title}</p>
+              <p className="truncate text-[12px] text-muted sm:text-[13px]">
+                {ACTIVITY_SUBTITLE[g.status] || 'Grievance updated'}
+              </p>
+            </div>
+
+            <div className="hidden shrink-0 sm:block">
+              <StatusStamp status={stampStatus} />
+            </div>
+
+            <div className="flex shrink-0 flex-col items-end gap-1 sm:hidden">
+              <span className="text-[11px] text-muted">{timeAgo(g.updatedAt || g.createdAt)}</span>
+              <StatusStamp status={stampStatus} className="px-2 py-0.5 text-[9px] tracking-[0.12em]" />
+            </div>
+
+            <span className="hidden shrink-0 text-[11px] text-muted sm:block">
+              {timeAgo(g.updatedAt || g.createdAt)}
+            </span>
+          </a>
+        )
+      })}
+    </div>
+  )
+}
 export default function Home({ onLogin }) {
+  const { session, citizenGrievances } = useApp()
   const transparency = usePublicTransparency()
   const stats = homeStats(transparency.status, transparency.data)
 
@@ -167,8 +244,13 @@ export default function Home({ onLogin }) {
         </div>
 
         <div className="relative mx-4 mt-4 rounded-[26px] border border-line bg-surface/90 px-4 py-3 shadow-card backdrop-blur">
-          <div className="flex items-center justify-between py-2"><span className="text-[15px] font-semibold text-ink">Lifecycle snapshot</span><a href="#/transparency" className="inline-flex items-center gap-1 text-[13px] font-medium text-ink">Details <ArrowRight className="h-3.5 w-3.5" /></a></div>
-          <PublicSnapshot {...transparency} />
+          <div className="flex items-center justify-between py-2">
+            <span className="text-[15px] font-semibold uppercase tracking-[0.12em] text-ink">Recent Activity</span>
+            <a href="#/profile" className="inline-flex items-center gap-1 text-[13px] font-medium text-ink">
+              View all <ArrowRight className="h-3.5 w-3.5" />
+            </a>
+          </div>
+          <RecentActivity session={session} citizenGrievances={citizenGrievances} onLogin={onLogin} />
         </div>
       </div>
 
@@ -185,7 +267,7 @@ export default function Home({ onLogin }) {
             <div className="relative mx-auto max-w-[1280px] px-6 pb-32 pt-10 lg:px-8 lg:pb-36 lg:pt-16">
               <div className="max-w-[980px]">
                 <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 px-4 py-2 text-[13px] font-medium text-ink backdrop-blur">
-                  <Sparkles className="h-4 w-4 text-clay" /> Civic Governance. Reimagined.
+                  Civic Governance. Reimagined.
                 </span>
                 <h1 className="mt-6 font-serif text-[44px] font-semibold leading-[1.06] tracking-[-0.02em] text-ink lg:mt-7 lg:text-[62px] xl:text-[66px]">
                   A grievance isn’t closed
@@ -250,7 +332,7 @@ export default function Home({ onLogin }) {
                 One Lifecycle.
               </h2>
               <p className="mt-3 max-w-[420px] text-[15px] leading-relaxed text-muted lg:max-w-[230px] lg:text-[15px]">A transparent journey, from complaint to verified resolution.</p>
-              <button onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' })} className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 text-[14px] font-semibold text-clay hover:underline lg:mt-4">
+              <button onClick={() => navigate('transparency')} className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 text-[14px] font-semibold text-clay hover:underline lg:mt-4">
                 Learn More <ArrowRight className="h-4 w-4" />
               </button>
             </div>
@@ -260,11 +342,13 @@ export default function Home({ onLogin }) {
           <div className="mt-12 grid grid-cols-1 gap-5 lg:mt-14 lg:grid-cols-[1.15fr_1fr] lg:gap-6">
             <div className="rounded-[28px] border border-line bg-surface p-5 shadow-card lg:p-7">
               <div className="flex items-center justify-between">
-                <SectionLabel>Lifecycle snapshot</SectionLabel>
-                <a href="#/transparency" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink hover:text-clay">View dashboard <ArrowRight className="h-3.5 w-3.5" /></a>
+                <SectionLabel>Recent Activity</SectionLabel>
+                <a href="#/profile" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink hover:text-clay">
+                  View all <ArrowRight className="h-3.5 w-3.5" />
+                </a>
               </div>
               <div className="mt-3">
-                <PublicSnapshot {...transparency} />
+                <RecentActivity session={session} citizenGrievances={citizenGrievances} onLogin={onLogin} />
               </div>
             </div>
 
