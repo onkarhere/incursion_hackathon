@@ -60,6 +60,38 @@ async function addUser(role, suffix, passwordHash) {
   return id
 }
 
+async function addDemoUser(email, role, passwordHash, departmentCode = null) {
+  const id = randomUUID()
+
+  await testPool.query(
+    'INSERT INTO users (id, email, password_hash, role) VALUES ($1, $2, $3, $4)',
+    [id, email, passwordHash, role],
+  )
+
+  if (role === 'CITIZEN') {
+    await testPool.query(
+      'INSERT INTO citizens (user_id, full_name) VALUES ($1, $2)',
+      [id, 'Demo Test Citizen'],
+    )
+  }
+
+  if (role === 'OFFICER') {
+    const department = await testPool.query(
+      'SELECT id FROM departments WHERE code = $1',
+      [departmentCode],
+    )
+
+    if (!department.rowCount) throw new Error(`Missing test department ${departmentCode}`)
+
+    await testPool.query(
+      'INSERT INTO officers (user_id, department_id, display_name) VALUES ($1, $2, $3)',
+      [id, department.rows[0].id, `Demo ${departmentCode} Officer`],
+    )
+  }
+
+  return id
+}
+
 async function createSession(userId, role) {
   const sessionId = randomUUID()
   const refreshToken = createRefreshToken()
@@ -97,6 +129,39 @@ try {
   const dept1 = randomUUID()
   const dept2 = randomUUID()
   await testPool.query('INSERT INTO departments (id, code, name) VALUES ($1, $2, $3), ($4, $5, $6)', [dept1, 'AUT1', 'Auth Department One', dept2, 'AUT2', 'Auth Department Two'])
+    const demoDepartments = [
+    ['PMC', 'Pune Municipal Corporation'],
+    ['MSEDCL', 'Electricity'],
+    ['WSB', 'Water Supply Board'],
+    ['SWD', 'Solid Waste Department'],
+    ['TP', 'Traffic Police'],
+    ['GA', 'General Administration'],
+  ]
+
+  for (const [code, name] of demoDepartments) {
+    await testPool.query(
+      'INSERT INTO departments (id, code, name) VALUES ($1, $2, $3)',
+      [randomUUID(), code, name],
+    )
+  }
+
+  const demoPasswordHash = await hashPassword(randomBytes(24).toString('base64url'))
+
+  const demoAccounts = [
+    ['citizen.demo@the-loop.invalid', 'CITIZEN'],
+    ['officer.demo@the-loop.invalid', 'OFFICER', 'PMC'],
+    ['officer.msedcl.demo@the-loop.invalid', 'OFFICER', 'MSEDCL'],
+    ['officer.water.demo@the-loop.invalid', 'OFFICER', 'WSB'],
+    ['officer.garbage.demo@the-loop.invalid', 'OFFICER', 'SWD'],
+    ['officer.traffic.demo@the-loop.invalid', 'OFFICER', 'TP'],
+    ['officer.admin.demo@the-loop.invalid', 'OFFICER', 'GA'],
+    ['assigner.demo@the-loop.invalid', 'ASSIGNER'],
+    ['oversight.demo@the-loop.invalid', 'OVERSIGHT'],
+  ]
+
+  for (const [email, role, departmentCode] of demoAccounts) {
+    await addDemoUser(email, role, demoPasswordHash, departmentCode)
+  }
   await testPool.query('INSERT INTO officers (user_id, department_id, display_name) VALUES ($1, $2, $3), ($4, $5, $6)', [officerId, dept1, 'Test Officer', otherOfficerId, dept2, 'Other Test Officer'])
   const slaRuleId = randomUUID()
   const otherSlaRuleId = randomUUID()
@@ -132,6 +197,7 @@ try {
   app.use((req, res, next) => { req.requestId = randomUUID(); next() })
   app.use(cors((req, callback) => callback(null, { origin: env.frontendOrigin, credentials: req.path.startsWith('/api/auth/') })))
   app.use('/api/auth', createAuthRouter(testPool))
+  app.use('/test-demo-auth', createAuthRouter(testPool, { publicDemoEnabled: true }))
   app.get('/test/role/:role', authenticate(testPool), (req, res, next) => requireRoles(req.params.role)(req, res, next), (req, res) => res.json({ data: { role: req.auth.user.role } }))
   app.get('/test/grievance/:id', authenticate(testPool), requireGrievanceAccess(testPool, { param: 'id' }), (req, res) => res.json({ data: { allowed: true } }))
   app.get('/test/assigner/:id', authenticate(testPool), requireGrievanceAccess(testPool, { param: 'id', allowAssigner: true }), (req, res) => res.json({ data: { allowed: true } }))
@@ -140,7 +206,115 @@ try {
   server = app.listen(0, '127.0.0.1')
   await new Promise((resolve) => server.once('listening', resolve))
   const base = `http://127.0.0.1:${server.address().port}`
+  const disabledDemo = await makeRequest(base, '/api/auth/demo', {
+    method: 'POST',
+    body: { demoKey: 'CITIZEN' },
+  })
+  assert(disabledDemo.response.status === 404, 'public demo endpoint is disabled by default')
 
+  const blockedDemoOrigin = await makeRequest(base, '/test-demo-auth/demo', {
+    method: 'POST',
+    body: { demoKey: 'CITIZEN' },
+    origin: 'https://not-the-frontend.invalid',
+  })
+  assert(blockedDemoOrigin.response.status === 403, 'public demo endpoint rejects cross-site origins')
+
+  const malformedDemo = await makeRequest(base, '/test-demo-auth/demo', {
+    method: 'POST',
+    body: { demoKey: 'CITIZEN', role: 'OVERSIGHT' },
+  })
+  assert(malformedDemo.response.status === 400, 'public demo endpoint rejects extra account-selection fields')
+
+  const unknownDemo = await makeRequest(base, '/test-demo-auth/demo', {
+    method: 'POST',
+    body: { demoKey: 'ROOT' },
+  })
+  assert(unknownDemo.response.status === 401, 'public demo endpoint rejects unknown account keys')
+
+  const expectedDemoAccounts = [
+    ['CITIZEN', 'CITIZEN', null],
+    ['OFFICER_PMC', 'OFFICER', 'PMC'],
+    ['OFFICER_MSEDCL', 'OFFICER', 'MSEDCL'],
+    ['OFFICER_WATER', 'OFFICER', 'WSB'],
+    ['OFFICER_GARBAGE', 'OFFICER', 'SWD'],
+    ['OFFICER_TRAFFIC', 'OFFICER', 'TP'],
+    ['OFFICER_ADMIN', 'OFFICER', 'GA'],
+    ['ASSIGNER', 'ASSIGNER', null],
+    ['OVERSIGHT', 'OVERSIGHT', null],
+  ]
+
+  for (const [demoKey, expectedRole, expectedDepartment] of expectedDemoAccounts) {
+    const demoLogin = await makeRequest(base, '/test-demo-auth/demo', {
+      method: 'POST',
+      body: { demoKey },
+    })
+
+    assert(
+      demoLogin.response.status === 200
+        && demoLogin.payload.data.user.role === expectedRole
+        && Boolean(demoLogin.payload.data.accessToken),
+      `${demoKey} creates the expected authenticated role`,
+    )
+
+    assert(
+      Boolean(demoLogin.response.headers.get('set-cookie')?.includes('HttpOnly')),
+      `${demoKey} receives an HttpOnly refresh cookie`,
+    )
+
+    if (expectedDepartment) {
+      const department = await testPool.query(
+        `SELECT d.code
+         FROM officers o
+         JOIN departments d ON d.id = o.department_id
+         WHERE o.user_id = $1`,
+        [demoLogin.payload.data.user.id],
+      )
+
+      assert(
+        department.rows[0]?.code === expectedDepartment,
+        `${demoKey} resolves to its correct department`,
+      )
+    }
+
+    const demoMe = await makeRequest(base, '/test-demo-auth/me', {
+      token: demoLogin.payload.data.accessToken,
+    })
+
+    assert(
+      demoMe.response.status === 200
+        && demoMe.payload.data.user.role === expectedRole,
+      `${demoKey} receives a working authenticated session`,
+    )
+  }
+
+  const firstDemo = await makeRequest(base, '/test-demo-auth/demo', {
+    method: 'POST',
+    body: { demoKey: 'CITIZEN' },
+  })
+
+  const firstDemoCookie = cookiePair(firstDemo.response)
+  const firstDemoAccessToken = firstDemo.payload.data.accessToken
+
+  const switchedDemo = await makeRequest(base, '/test-demo-auth/demo', {
+    method: 'POST',
+    body: { demoKey: 'OVERSIGHT' },
+    cookie: firstDemoCookie,
+  })
+
+  assert(
+    switchedDemo.response.status === 200
+      && switchedDemo.payload.data.user.role === 'OVERSIGHT',
+    'demo user can switch to another role',
+  )
+
+  const oldDemoSession = await makeRequest(base, '/test-demo-auth/me', {
+    token: firstDemoAccessToken,
+  })
+
+  assert(
+    oldDemoSession.response.status === 401,
+    'switching demo roles revokes the previous session',
+  )
   const invalidBody = await makeRequest(base, '/api/auth/login', { method: 'POST', body: { email: 'bad', password: 'x' } })
   assert(invalidBody.response.status === 400, 'login validates malformed request bodies')
 

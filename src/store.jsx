@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { buildSeed, CATEGORIES, BASE_TREND, BASE_DEPTS, BASE_NOTIFICATIONS, OFFICERS } from './data.js'
-import { apiRequest, bootstrapSession, clearClientSession, login as apiLogin, logout as apiLogout,
+import { apiRequest, bootstrapSession, clearClientSession, demoLogin as apiDemoLogin, login as apiLogin, logout as apiLogout,
   rebootstrapSession, setAuthChangeHandler, setSessionExpiredHandler,
   setSessionUnavailableHandler } from './api/client.js'
 
@@ -402,6 +402,12 @@ export function AppProvider({ children }) {
     void refreshCitizenGrievances()
   }, [session.status, session.user?.id, session.user?.role, refreshCitizenGrievances])
 
+  const enterDemo = async (demoKey) => {
+    const data = await apiDemoLogin(demoKey)
+    setSession({ status: 'authenticated', user: data.user })
+    return data.user
+  }
+
   const signIn = async (email, password) => {
     const data = await apiLogin(email, password)
     setSession({ status: 'authenticated', user: data.user })
@@ -419,6 +425,7 @@ export function AppProvider({ children }) {
     dispatch,
     session,
     signIn,
+    enterDemo,
     signOut,
     retrySession,
     apiRequest,

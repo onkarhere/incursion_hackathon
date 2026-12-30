@@ -235,6 +235,32 @@ export async function login(email, password) {
   })
 }
 
+export async function demoLogin(demoKey) {
+  return withAuthCookieLock(async () => {
+    const envelope = await send('/api/auth/demo', {
+      method: 'POST',
+      credentials: 'include',
+      body: { demoKey },
+    })
+
+    const data = envelope?.data
+
+    if (!data?.accessToken || !data?.user) {
+      throw new ApiError({
+        status: 500,
+        code: 'INVALID_AUTH_RESPONSE',
+        message: 'The server returned an invalid demo session response.',
+      })
+    }
+
+    setAccessToken(data.accessToken)
+    sessionIdentity = identityOf(data.user)
+    notifyAuthChange('session-changed')
+
+    return data
+  })
+}
+
 export async function logout() {
   clearClientSession()
   try {

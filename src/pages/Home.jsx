@@ -191,7 +191,7 @@ function RecentActivity({ session, citizenGrievances, onLogin }) {
     </div>
   )
 }
-export default function Home({ onLogin }) {
+export default function Home({ onLogin, onDemo }) {
   const { session, citizenGrievances } = useApp()
   const transparency = usePublicTransparency()
   const stats = homeStats(transparency.status, transparency.data)
@@ -223,6 +223,12 @@ export default function Home({ onLogin }) {
             </button>
             <button onClick={() => navigate('track')} className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 px-7 py-3.5 text-[15px] font-semibold text-ink">
               Track Complaint
+            </button>
+                        <button
+              onClick={onDemo}
+              className="inline-flex items-center gap-2 rounded-full border border-clay/40 bg-surface/80 px-7 py-3.5 text-[15px] font-semibold text-clay"
+            >
+              Explore Demo <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -285,6 +291,12 @@ export default function Home({ onLogin }) {
                   </button>
                   <button onClick={() => navigate('track')} className="inline-flex min-h-[50px] items-center gap-2.5 rounded-full border border-ink/25 bg-surface/60 px-6 text-[14.5px] font-semibold text-ink backdrop-blur transition hover:bg-surface lg:px-8 lg:text-[15px]">
                     <Search className="h-4 w-4" /> Track Your Complaint
+                  </button>
+                                    <button
+                    onClick={onDemo}
+                    className="inline-flex min-h-[50px] items-center gap-2 rounded-full border border-clay/40 bg-surface/80 px-6 text-[14.5px] font-semibold text-clay backdrop-blur transition hover:bg-surface lg:px-8 lg:text-[15px]"
+                  >
+                    Explore Demo <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
               </div>

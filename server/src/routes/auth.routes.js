@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit'
 import { env } from '../config/env.js'
 import { pool } from '../config/database.js'
 import { authenticate } from '../middleware/authenticate.js'
-import { login, revokeRefreshSession, rotateRefreshToken } from '../auth/service.js'
+import { createDemoSession, login, revokeRefreshSession, rotateRefreshToken } from '../auth/service.js'
 import { sendAuthError, sendAuthSuccess } from '../auth/responses.js'
 
 const REFRESH_COOKIE = 'loop_refresh'
@@ -45,7 +45,8 @@ function asyncRoute(handler) {
   return (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next)
 }
 
-export function createAuthRouter(db = pool) {
+export function createAuthRouter(db = pool, options = {}) {
+  const publicDemoEnabled = options.publicDemoEnabled ?? env.publicDemoEnabled
   const router = Router()
   router.use(cookieParser())
   const loginLimiter = rateLimit({
@@ -55,6 +56,50 @@ export function createAuthRouter(db = pool) {
     legacyHeaders: false,
     handler: (req, res) => sendAuthError(res, 429, 'RATE_LIMITED', 'Too many login attempts. Try again later.', req.requestId),
   })
+
+  const demoLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (req, res) => sendAuthError(
+      res,
+      429,
+      'RATE_LIMITED',
+      'Too many demo access requests. Try again later.',
+      req.requestId,
+    ),
+  })
+
+  router.post('/demo', requireFrontendOrigin, demoLimiter, asyncRoute(async (req, res) => {
+    if (!publicDemoEnabled) {
+      return sendAuthError(res, 404, 'NOT_FOUND', 'This endpoint is not available.', req.requestId)
+    }
+
+    if (
+      !validObjectBody(req.body, ['demoKey'])
+      || Object.keys(req.body).length !== 1
+      || typeof req.body.demoKey !== 'string'
+      || req.body.demoKey.length > 40
+    ) {
+      return sendAuthError(res, 400, 'VALIDATION_ERROR', 'Provide a valid demo account key.', req.requestId)
+    }
+
+    const result = await createDemoSession(req.body.demoKey, db)
+
+    if (!result) {
+      return sendAuthError(res, 401, 'INVALID_DEMO_ACCOUNT', 'This demo account is unavailable.', req.requestId)
+    }
+
+    const previousToken = req.cookies?.[REFRESH_COOKIE]
+    if (validRefreshCookie(previousToken)) {
+      await revokeRefreshSession(previousToken, db)
+    }
+
+    res.cookie(REFRESH_COOKIE, result.refreshToken, cookieOptions())
+    const { refreshToken, ...data } = result
+    return sendAuthSuccess(res, data)
+  }))
 
   router.post('/login', loginLimiter, asyncRoute(async (req, res) => {
     if (!validObjectBody(req.body, ['email', 'password'])

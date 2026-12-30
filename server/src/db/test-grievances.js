@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 process.env.JWT_SECRET ||= randomBytes(48).toString('base64url')
 process.env.REFRESH_TOKEN_PEPPER ||= randomBytes(48).toString('base64url')
+process.env.PUBLIC_TRANSPARENCY_MIN_SAMPLE_SIZE = '5'
 const { env } = await import('../config/env.js')
 const { default: pg } = await import('pg')
 const { default: express } = await import('express')

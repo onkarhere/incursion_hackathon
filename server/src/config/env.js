@@ -16,6 +16,7 @@ const port = Number(process.env.PORT ?? 3001)
 const pgPort = Number(process.env.PGPORT ?? 5432)
 const allowedEnvironments = new Set(['development', 'test', 'production'])
 const nodeEnv = process.env.NODE_ENV ?? 'development'
+const publicDemoEnabled = process.env.PUBLIC_DEMO_ENABLED === 'true'
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535.')
@@ -45,6 +46,7 @@ if(storageRelative===''||(!isAbsolute(storageRelative)&&storageRelative!=='..'&&
 
 export const env = Object.freeze({
   nodeEnv,
+  publicDemoEnabled,
   port,
   frontendOrigin,
   evidenceStorageDirectory,
